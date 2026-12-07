@@ -112,6 +112,9 @@ async def start(ctx: Context) -> None:
     handle_model_actions(quant, shell)
     handle_allocation_actions(quant, shell)
     handle_actions(quant, shell)
+    # A run the Quant before this one left running has no process left to stop: it reads as interrupted here, so the
+    # panel never shows a run whose Stop cannot end it.
+    shell.factors.interrupt_stale()
     handle_library_actions(quant, shell)
     handle_notebook_actions(quant, notebooks)
     shell.loop.start()

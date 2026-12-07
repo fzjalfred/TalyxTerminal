@@ -1835,6 +1835,7 @@
   "Quant": "量化",
   "Quant cannot duplicate a project link outside its source tree.": "量化模块无法复制指向项目源目录外的链接。",
   "Quant closed before these Results were built; build them again.": "结果生成前量化模块已关闭，重新生成结果。",
+  "Quant closed before the run finished; start it again.": "量化模块关闭前运行尚未结束，请重新开始。",
   "Quant cursor belongs to another source or workspace": "量化游标属于其他数据源或工作区",
   "Quant did not answer about this publication: {message}": "量化模块未响应本次发布：{message}",
   "Quant has no restorable change for this call.": "此调用没有可恢复的量化更改。",

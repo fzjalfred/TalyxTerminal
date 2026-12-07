@@ -1171,11 +1171,30 @@ class FactorRuns:
             return summary(record)
         task = self.tasks.get(identity)
         if task is None:
-            raise ContractError("conflict", t("This run is not running in this session."))
+            # No task of this session is computing it: the run outlived the Quant that started it (a restart, or a run
+            # left behind), so there is nothing to stop and it is ended here rather than kept "running" for good.
+            return summary(self.save(record, state="interrupted", endedAt=int(time.time() * 1000),
+                                     message=t("Quant closed before the run finished; start it again.")))
         self.save(record, state="cancel_requested")
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         return summary(self.read(identity))
+
+    def interrupt_stale(self) -> int:
+        """Runs the previous Quant left running or queued have no process to stop: read them as interrupted now, so the
+        panel never shows a run that cannot be stopped. Returns how many were ended."""
+        rows = self.records.db.execute(
+            "SELECT content FROM records WHERE kind='qrun' AND json_extract(content,'$.objectKind')='factor' "
+            "AND json_extract(content,'$.state') IN ('queued', 'running', 'cancel_requested')").fetchall()
+        ended = 0
+        for row in rows:
+            record = json.loads(row[0])
+            if record["id"] in self.tasks:
+                continue
+            self.save(record, state="interrupted", endedAt=int(time.time() * 1000),
+                      message=t("Quant closed before the run finished; start it again."))
+            ended += 1
+        return ended
 
     def annotate(self, identity, args):
         record = self.read(identity)
