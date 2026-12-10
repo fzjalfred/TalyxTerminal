@@ -209,6 +209,21 @@ async def resolve_through(ctx, data, *, instruments=None, through=None):
     return {**data, "until": stop if stopped else until, "untilLatest": True}, stopped
 
 
+def split_references(symbols):
+    """The data settings' symbols as (traded, reference texts). An index (^VIX, ^GSPC ...) has no execution terms, so it is never a position:
+    it is reference data the code reads with q.reference("..."). Returns ([traded items], ["^VIX", ...])."""
+    traded, references = [], []
+    for item in symbols or []:
+        instrument = (item or {}).get("instrument") or {}
+        if str(instrument.get("assetClass") or "") == "index":
+            text = instrument.get("displaySymbol") or instrument.get("symbol")
+            if text:
+                references.append(str(text))
+            continue
+        traded.append(item)
+    return traded, references
+
+
 async def frozen_data(ctx, data, *, progress=None):
     """The data settings as a run takes them: the last day resolved, and for an index its members frozen and written into `symbols`. Returns (data, index or None)."""
     if not data.get("index"):
@@ -244,6 +259,14 @@ async def prepare(ctx, settings, params_run_id, directory, *, report=None):
 
     data, index = await frozen_data(ctx, settings["data"], progress=member_progress)
     required_settings(data)
+    # A symbol whose asset class is an index (^VIX, ^GSPC ...) has no execution terms: it is a *reference*. Keep it out of the traded
+    # instruments (where a venue, sizes and fees are built) and hand it to the run as reference data, read with q.reference("...").
+    tradable, reference_symbols = split_references(data.get("symbols"))
+    if reference_symbols:
+        if not tradable:
+            raise ContractError("invalid_input", t("The data settings hold only reference symbols ({names}); add at least one traded instrument.",
+                                                   names=", ".join(reference_symbols)))
+        data = {**data, "symbols": tradable}
     account, timeframe, fine = settings["account"], data["timeframe"], data.get("fillBars")
     since, until = day_ms(data["since"], False), day_ms(data["until"], True)
     selected, wanted, fine_ids, reference_ids, skipped = await select_and_preflight_symbols(
@@ -298,6 +321,8 @@ async def prepare(ctx, settings, params_run_id, directory, *, report=None):
             "summary": summary,
             "sources": sources,
             "index": index,
+            # Index symbols in the data settings, kept out of the traded instruments: the run reads them with q.reference("...").
+            "referenceSymbols": reference_symbols,
             # what the freeze is of: every series (bars, CFD quotes, CFD 1m bars, CFD FX pairs) at the revision it was exported at,
             # and the index's members at theirs (prepare_reusing checks these)
             "frozen": {

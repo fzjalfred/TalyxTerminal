@@ -198,3 +198,11 @@ def test_unsaved_files_all_in_snapshot(tmp_path):
         with pytest.raises(ContractError, match="helpers.py"):
             await shell.runs.saved_source(record)
     scenario(tmp_path, body)
+
+def test_an_index_symbol_in_the_data_settings_is_a_reference_not_a_position():
+    from modules.quant.backend.object_data import split_references
+    nvda = {"instrument": {"displaySymbol": "NVDA", "assetClass": "equity"}}
+    vix = {"instrument": {"displaySymbol": "^VIX", "assetClass": "index"}}
+    traded, references = split_references([nvda, vix])
+    assert traded == [nvda]           # only the stock is built into a venue
+    assert references == ["^VIX"]     # the index is fetched as reference data (q.reference)

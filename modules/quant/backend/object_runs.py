@@ -644,9 +644,10 @@ class ObjectRuns:
                 extras.update(await strategy_inputs.extras(self.ctx, {name}, prepared["sources"], since, until, directory, notes=notes))
             except ContractError:
                 pass  # a name Market has none for is left to the code to cope with
-        # q.reference("^VIX") and the like: data the code reads but never trades (an index has no execution terms, so the data settings reject it;
-        # as a reference it needs none).
-        wanted_references = strategy_inputs.reference_names(files)
+        # q.reference("^VIX") and the like: data the code reads but never trades. Index symbols in the data settings are references too
+        # (they have no execution terms, so they are kept out of the traded instruments and fetched here).
+        wanted_references = strategy_inputs.reference_names(files) | set(prepared.get("referenceSymbols") or [])
+        wanted_references.discard("")
         if wanted_references:
             report("references", 0, 0, left)
             prepared["references"] = await strategy_inputs.references(self.ctx, wanted_references, since, until, identity)
