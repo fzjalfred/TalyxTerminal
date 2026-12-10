@@ -121,6 +121,9 @@ def on_bar(self, bar):
   the run, like `q.series(...)`.
 - A reference is data, not a position: no venue, no fees, no size step, so anything Market prices works (^VIX, ^GSPC, another ETF).
 - It carries a lead-in of about three years before the run's start, so a 252-bar percentile or a 200-bar average is warm on day one.
+- `q.reference("^VIX")` stops at the simulation time (read it inside `on_bar`). A code that loads it **once in `on_start`** has to ask for the
+  whole history with `q.reference("^VIX", everything=True)`: at `on_start` the clock still stands at the start, so the default read returns the
+  lead-in only. Slice it yourself by date and never look forward.
 - An **index symbol in the data settings** (e.g. `^VIX` in Data → symbols) is treated the same way: it is not built into the venue and
   asks for no execution terms; the code reads it with `q.reference("^VIX")`. The other symbols in the list stay the traded instruments.
 

@@ -203,12 +203,16 @@ def _bind_references(references):
             _references[symbol] = (tuple(int(at) for at, _ in rows), tuple(float(value) for _, value in rows))
 
 
-def reference(symbol):
+def reference(symbol, *, everything=False):
     """Daily closes of a symbol Market prices but this run does not trade (an index such as "^VIX"): a pandas Series of closes indexed by UTC
-    time, never later than the simulation time, plus a lead-in before the run's start so a 252-day percentile or a 200-bar average is warm.
+    time, plus a lead-in before the run's start so a 252-day percentile or a 200-bar average is warm.
+
+    By default the series stops at the simulation time, which is what a read inside `on_bar` wants. `everything=True` returns the whole
+    frozen history in one go, for code that loads it once and slices by date itself - it then holds bars from after the simulation time,
+    so it must never look forward.
 
     Write the symbol out as a string, `q.reference("^VIX")`: TALYX fetches it before the run starts. Keep the data settings to the traded
-    instruments - a reference never needs execution terms, which is why an index works here and not in the data settings.
+    instruments and, at most, index symbols (those are references too: they ask for no execution terms).
     """
     import pandas as pd
     if not isinstance(symbol, str) or not _literal_named_call(sys._getframe(1), "reference"):
@@ -221,7 +225,7 @@ def reference(symbol):
         raise ValueError(f"q.reference({symbol!r}) was not fetched for this run; the code asks for: {known}. Write the symbol out as a string in the code.")
     import numpy as np
     times, values = found
-    stop = int(np.searchsorted(times, _now_ms(), side="right"))
+    stop = len(times) if everything else int(np.searchsorted(times, _now_ms(), side="right"))
     return pd.Series(values[:stop], index=pd.to_datetime(times[:stop], unit="ms", utc=True), name=symbol)
 
 

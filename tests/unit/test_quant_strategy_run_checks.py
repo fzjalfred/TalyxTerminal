@@ -160,6 +160,8 @@ def test_a_reference_series_stops_at_the_simulation_time(monkeypatch):
     q._bind_references({"^VIX": {"rows": [[1_000, 20.0], [3_000, 30.0], [5_000, 40.0]]}})
     series = q.reference("^VIX")
     assert list(series.values) == [20.0, 30.0]      # nothing after the simulation's clock
+    whole = q.reference("^VIX", everything=True)    # a one-time load sees the whole frozen history
+    assert list(whole.values) == [20.0, 30.0, 40.0]
 
 
 def test_unresolvable_account_conversion_preserves_market_refusal(tmp_path):
