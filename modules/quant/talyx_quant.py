@@ -122,11 +122,11 @@ def _bind_extras(extras):
     _extras.update(extras or {})
 
 
-def _literal_series_call(frame):
-    """Whether the `q.series(...)` call on the caller's line is written with a string literal, as the Host needs to fetch it before the run."""
+def _literal_named_call(frame, attribute):
+    """Whether the `q.<attribute>(...)` call on the caller's line is written with a string literal, as the Host needs to fetch it before the run."""
     import ast
     import linecache
-    key = (frame.f_code.co_filename, frame.f_lineno)
+    key = (frame.f_code.co_filename, frame.f_lineno, attribute)
     if key not in _literal_calls:
         text = "".join(linecache.getlines(key[0]))
         found = True
@@ -134,12 +134,17 @@ def _literal_series_call(frame):
             for node in ast.walk(ast.parse(text)):
                 if isinstance(node, ast.Call) and getattr(node, "lineno", 0) <= key[1] <= getattr(node, "end_lineno", 0):
                     function = node.func
-                    if (isinstance(function, ast.Attribute) and function.attr == "series") or (isinstance(function, ast.Name) and function.id == "series"):
+                    if (isinstance(function, ast.Attribute) and function.attr == attribute) or (isinstance(function, ast.Name) and function.id == attribute):
                         found = bool(node.args) and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
         except SyntaxError:
             pass
         _literal_calls[key] = found
     return _literal_calls[key]
+
+
+def _literal_series_call(frame):
+    """Whether the `q.series(...)` call on the caller's line is written with a string literal, as the Host needs to fetch it before the run."""
+    return _literal_named_call(frame, "series")
 
 
 def risk_size(risk_pct, equity, stop_distance, price, max_position):
@@ -182,6 +187,42 @@ def series(name, instrument=None):
     times, values = _extra_frames[(name, identifier)]
     stop = int(np.searchsorted(times, _now_ms(), side="right"))
     return pd.Series(values[:stop], index=pd.to_datetime(times[:stop], unit="ms", utc=True), name=name)
+
+
+# ------------------------------------------------------------------------------------------------ reference symbols (^VIX and the like)
+# A reference is data, not a traded instrument: Market prices it (an index has closes but no execution terms), so it never enters the data
+# settings and never becomes a position. The Host freezes its daily closes before the run, with a lead-in for long lookbacks.
+_references = {}     # symbol -> (times in ms, closes)
+
+
+def _bind_references(references):
+    _references.clear()
+    for symbol, entry in (references or {}).items():
+        rows = (entry or {}).get("rows") or []
+        if rows:
+            _references[symbol] = (tuple(int(at) for at, _ in rows), tuple(float(value) for _, value in rows))
+
+
+def reference(symbol):
+    """Daily closes of a symbol Market prices but this run does not trade (an index such as "^VIX"): a pandas Series of closes indexed by UTC
+    time, never later than the simulation time, plus a lead-in before the run's start so a 252-day percentile or a 200-bar average is warm.
+
+    Write the symbol out as a string, `q.reference("^VIX")`: TALYX fetches it before the run starts. Keep the data settings to the traded
+    instruments - a reference never needs execution terms, which is why an index works here and not in the data settings.
+    """
+    import pandas as pd
+    if not isinstance(symbol, str) or not _literal_named_call(sys._getframe(1), "reference"):
+        raise ValueError('q.reference needs the symbol written out, e.g. q.reference("^VIX"), so TALYX can fetch it before the run')
+    if _strategy is None:
+        raise RuntimeError("q.reference is available inside strategy runs.")
+    found = _references.get(symbol)
+    if found is None:
+        known = ", ".join(sorted(_references)) or "none"
+        raise ValueError(f"q.reference({symbol!r}) was not fetched for this run; the code asks for: {known}. Write the symbol out as a string in the code.")
+    import numpy as np
+    times, values = found
+    stop = int(np.searchsorted(times, _now_ms(), side="right"))
+    return pd.Series(values[:stop], index=pd.to_datetime(times[:stop], unit="ms", utc=True), name=symbol)
 
 
 class _NotebookModel:

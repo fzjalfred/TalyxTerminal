@@ -137,6 +137,31 @@ def test_series_names_are_read_from_every_project_file(tmp_path):
     assert series_names(files) == {"funding_rate", "mark_price", "open_interest"}
 
 
+def test_reference_names_are_read_from_every_project_file():
+    from modules.quant.backend.strategy_inputs import reference_names
+    files = {"strategy.py": 'import talyx_quant as q\nvix = q.reference("^VIX")\nq.reference(name)\n',
+             "helpers.py": 'from talyx_quant import reference\nspx = reference("^GSPC")\n'}
+    # Only literals are fetched before the run; the code passes a variable, so it is not one.
+    assert reference_names(files) == {"^VIX", "^GSPC"}
+
+
+def test_a_reference_series_stops_at_the_simulation_time(monkeypatch):
+    from modules.quant import talyx_quant as q
+
+    class Clock:
+        def timestamp_ns(self):
+            return 3_000_000_000          # 3 s: the middle row
+
+    class Stub:
+        clock = Clock()
+        instrument_ids = []
+
+    monkeypatch.setattr(q, "_strategy", Stub())
+    q._bind_references({"^VIX": {"rows": [[1_000, 20.0], [3_000, 30.0], [5_000, 40.0]]}})
+    series = q.reference("^VIX")
+    assert list(series.values) == [20.0, 30.0]      # nothing after the simulation's clock
+
+
 def test_unresolvable_account_conversion_preserves_market_refusal(tmp_path):
     async def body(ctx, shell):
         run = {"accounts": [{"venue": "COINBASE", "balances": ["10000 USD"]}, {"venue": "OKX", "balances": ["10000 USDT"]}]}

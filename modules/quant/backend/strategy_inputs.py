@@ -173,6 +173,48 @@ def series_names(files):
     return names
 
 
+# --- the symbols the code asks Market for with q.reference("symbol") ------------------------------------------------------------
+def reference_names(files):
+    """The symbols written as literals in `q.reference("symbol")` across the project's files `{path: text}`: data the run reads but never
+    trades, so anything Market prices works (an index such as ^VIX included) and no execution terms are asked for it."""
+    names = set()
+    for text in files.values():
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                function = node.func
+                if (isinstance(function, ast.Attribute) and function.attr == "reference" and isinstance(function.value, ast.Name) and function.value.id in {"q", "talyx_quant"}) \
+                        or (isinstance(function, ast.Name) and function.id == "reference"):
+                    names.add(node.args[0].value)
+    return names
+
+
+REFERENCE_LEAD_DAYS = 760  # about three years of calendar days before the run: a 252-bar percentile and a 200-bar average are warm
+
+
+async def references(ctx, symbols, since, until, owner):
+    """Daily closes of the symbols the code reads with `q.reference("...")`, frozen with the run. They are not instruments of the run: Market
+    may price an index (no execution terms, no size step), so nothing about the trading venue is asked for them. A symbol Market cannot price
+    comes back with `unavailable` and the code decides what to do."""
+    from .object_data import resolve_series, resolve_text
+    out = {}
+    for symbol in sorted(symbols):
+        try:
+            instrument = await resolve_text(ctx, symbol)
+            instrument, series = await resolve_series(ctx, instrument, "1d")
+            rows = await daily_closes(ctx, instrument, series, since - REFERENCE_LEAD_DAYS * DAY, until,
+                                      f"{owner}:reference:{symbol}")
+        except ContractError as error:
+            out[symbol] = {"symbol": symbol, "rows": [], "unavailable": error.message}
+            continue
+        out[symbol] = {"symbol": symbol, "displaySymbol": instrument["displaySymbol"], "rows": rows,
+                       **({} if rows else {"unavailable": t("Market has no daily closes of {symbol} in this period", symbol=symbol)})}
+    return out
+
+
 async def extras(ctx, names, sources, since, until, directory, progress=None, notes=None):
     """Each named series per name, frozen as (time ms, value) rows a strategy reads up to its simulation time. `industry` is each name's
     industry by the date it took effect, as Market knew it then where it keeps dated answers (A shares); a source with only its current

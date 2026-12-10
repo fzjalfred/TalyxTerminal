@@ -19,6 +19,7 @@ def load_strategy(invocation, config):
     strategy.bar_types = [BarType.from_str(value) for value in invocation["barTypes"]]
     q._bind_strategy(strategy, invocation.get("runSettings"), config.get("tradeFrom"), invocation.get("accounts"))
     q._bind_extras(invocation.get("extras"))
+    q._bind_references(invocation.get("references"))
     return strategy
 
 

@@ -644,6 +644,12 @@ class ObjectRuns:
                 extras.update(await strategy_inputs.extras(self.ctx, {name}, prepared["sources"], since, until, directory, notes=notes))
             except ContractError:
                 pass  # a name Market has none for is left to the code to cope with
+        # q.reference("^VIX") and the like: data the code reads but never trades (an index has no execution terms, so the data settings reject it;
+        # as a reference it needs none).
+        wanted_references = strategy_inputs.reference_names(files)
+        if wanted_references:
+            report("references", 0, 0, left)
+            prepared["references"] = await strategy_inputs.references(self.ctx, wanted_references, since, until, identity)
         summary["dataNotes"] = notes
         industry = {}  # each name's industry at the end of the run, for grouping the report's names
         for native, path in (extras.get("industry") or {}).items():
@@ -822,7 +828,8 @@ class ObjectRuns:
             run = prepared["runSettings"]
             if record.get("runSettings"):
                 run = record["runSettings"]  # a sweep combination's own run settings
-            invocation.update(extras=prepared["extras"], industry=prepared["industry"], accounts=prepared["accountsInfo"], fillBars=record["data"].get("fillBars"),
+            invocation.update(extras=prepared["extras"], industry=prepared["industry"], accounts=prepared["accountsInfo"],
+                              fillBars=record["data"].get("fillBars"), references=prepared.get("references") or {},
                               runSettings=strategy_settings.invocation_settings(run), benchmark=prepared["benchmark"], riskFree=prepared["riskFree"],
                               fundingRates=prepared["fundingRates"], stockSessions=prepared["stockSessions"], heldOutFrom=prepared["heldOutFrom"],
                               quoteFiles=prepared.get("quoteFiles"), m1BarsPath=prepared.get("m1BarsPath"), fxRates=prepared.get("fxRates"),

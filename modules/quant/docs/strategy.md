@@ -99,6 +99,29 @@ class RsiReversion(q.Strategy):
 - `q.series("funding_rate")`: a Market series of the instrument up to now (read in the code as a
   literal name).
 
+## Reference data (an index such as ^VIX)
+
+The data settings hold **traded** instruments only: each one needs execution terms (price step, size step, fees), so an index is refused
+there ("^VIX is a spot index; strategy backtests cover spot, linear perpetual, CFD and equity data"). Read it as a **reference** instead:
+
+```python
+import pandas as pd
+import talyx_quant as q
+
+def on_start(self):
+    self.vix = q.reference("^VIX")     # daily closes, frozen before the run, cut at the simulation time
+
+def on_bar(self, bar):
+    now = pd.Timestamp(bar.ts_event, unit="ns", tz="UTC")
+    past = self.vix[self.vix.index < now]      # what was known before this bar
+    level = float(past.iloc[-1])
+```
+
+- The symbol must be a **string literal** (`q.reference("^VIX")`): TALYX reads it from the code without running it and fetches it before
+  the run, like `q.series(...)`.
+- A reference is data, not a position: no venue, no fees, no size step, so anything Market prices works (^VIX, ^GSPC, another ETF).
+- It carries a lead-in of about three years before the run's start, so a 252-bar percentile or a 200-bar average is warm on day one.
+
 ## Packages
 
 The strategy environment has Python 3.13, `nautilus_trader`, `numpy`, `pandas`, `pyarrow` and the
