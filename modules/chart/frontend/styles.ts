@@ -87,16 +87,6 @@ export const chartStyles = `
 .chart-watch-value[data-direction="up"] { color: var(--tx-up); }
 .chart-watch-value[data-direction="down"] { color: var(--tx-down); }
 .chart-watch-section { width: 100%; }
-.chart-watch-columns > button.chart-watch-sort { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
-.chart-watch-columns > button.chart-watch-sort:hover, .chart-watch-columns > button.chart-watch-sort[data-active] { color: var(--tx-text); }
-.chart-watch-columns > button.chart-watch-sort svg { width: 12px; height: 12px; }
-.chart-watch-section-bar { display: flex; align-items: center; gap: var(--tx-space-1); padding-right: var(--tx-space-1); }
-.chart-watch-section-bar > .chart-watch-section { flex: 1 1 auto; min-width: 0; }
-.chart-watch-section-form { display: flex; align-items: center; gap: var(--tx-space-1); padding: var(--tx-space-1) var(--tx-space-2); }
-.chart-watch-item[data-dragging] { opacity: .45; }
-.chart-watch-item[data-drop="before"] { box-shadow: inset 0 2px 0 var(--tx-ember); }
-.chart-watch-item[data-drop="after"] { box-shadow: inset 0 -2px 0 var(--tx-ember); }
-.chart-watch-list [role="group"][data-drop-inside] { box-shadow: inset 0 0 0 1px var(--tx-ember); }
 .chart-watch-details { flex: none; display: flex; flex-direction: column; gap: var(--tx-space-1); padding: var(--tx-space-2); border-top: var(--tx-hairline) solid var(--tx-line); }
 .chart-watch-details-head { display: flex; flex-direction: column; gap: 2px; }
 .chart-watch-details-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--tx-space-2); font-variant-numeric: tabular-nums; }
